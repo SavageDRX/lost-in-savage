@@ -1426,3 +1426,94 @@ header > div:not(.hright) {
 #setPop .seg.small button {
   padding: 5px 2px;
 }
+.board li .dt {
+  color: var(--mute);
+  font-size: 11.5px;
+  white-space: nowrap;
+  min-width: 46px;
+  text-align: right;
+}
+/* a game's rounds, opened from a leaderboard row */
+.board li[data-i] {
+  cursor: pointer;
+}
+.board li[data-i]:hover,
+.board li.open {
+  background: var(--panel2);
+}
+.board li.detail {
+  display: block;
+  padding: 10px;
+  background: var(--panel2);
+  border-top: 0;
+}
+.board .rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.board .rcard {
+  min-width: 0;
+  text-align: center;
+}
+.board .rmap {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background-color: #000;
+  background-image: url(../assets/thumbs.jpg);
+}
+.board .rmap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.board .rnm {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .rsub {
+  font-size: 11px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .rcard.miss .rsub {
+  color: var(--bad, #e06c5a);
+}
+.board .rpts {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent2);
+}
+.board .rkey {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--mute);
+  text-align: center;
+}
+.board .rkey i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin: 0 4px 0 10px;
+  vertical-align: -1px;
+  border: 2px solid #0d0a07;
+}
+.board .rkey .k1 {
+  background: #7fb24a;
+}
+.board .rkey .k2 {
+  background: #f0c46a;
+}

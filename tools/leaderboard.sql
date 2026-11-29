@@ -1,3 +1,8 @@
+-- Lost in Savage: leaderboards (weekly and all time) and lobbies (play with friends).
+-- Run this in your Supabase project's SQL editor, then put the project URL and key in js/config.js.
+-- Safe to run again: it updates an existing setup and keeps existing scores.
+-- (The ranked_scores table from older versions isn't used any more. You can delete it in the table editor.)
+
 /* =====================================================================
    1. Leaderboards
    Players can post any finished 5-round game started with Play (or in a lobby).
@@ -19,6 +24,12 @@ create table if not exists public.scores (
   constraint scores_score_ok check (score between 0 and rounds * 5000),
   constraint scores_time_ok  check (time_ms between rounds * 500 and 86400000)
 );
+-- each round of the game (map, the real spot, the player's pin, points, time) so others can look through it
+alter table public.scores add column if not exists detail jsonb;
+alter table public.scores drop constraint if exists scores_detail_ok;
+alter table public.scores add constraint scores_detail_ok check (
+  detail is null or (jsonb_typeof(detail) = 'array' and jsonb_array_length(detail) = rounds and octet_length(detail::text) <= 3000)
+);
 create unique index if not exists scores_one_per_game on public.scores (player, diff, rounds, seed);
 create index        if not exists scores_board        on public.scores (diff, rounds, score desc, time_ms);
 create index        if not exists scores_recent       on public.scores (created_at);
@@ -26,7 +37,19 @@ create index        if not exists scores_recent       on public.scores (created_
 alter table public.scores enable row level security;
 revoke all on public.scores from anon, authenticated;
 -- the site can add scores (the checks above keep them sensible) but can't read, change or delete the table directly
-grant insert (player, name, diff, rounds, score, time_ms, seed) on public.scores to anon, authenticated;
+grant insert (player, name, diff, rounds, score, time_ms, seed, detail) on public.scores to anon, authenticated;
+-- the date a score was set always comes from the database clock, never from the player:
+-- the site can't write created_at at all (it isn't in the grant above), and this stamps it again on every insert
+create or replace function public.scores_stamp() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists scores_stamp on public.scores;
+create trigger scores_stamp before insert or update of created_at on public.scores
+  for each row execute function public.scores_stamp();
+revoke all on function public.scores_stamp() from public, anon, authenticated;
 drop policy if exists "add a score" on public.scores;
 create policy "add a score" on public.scores for insert to anon, authenticated with check (rounds = 5);
 
@@ -36,7 +59,7 @@ create or replace function public.leaderboard(p_diff text, p_rounds integer, p_w
 returns json
 language sql stable security definer set search_path = public, pg_temp as $$
   with best as (
-    select distinct on (player) player, name, score, time_ms, created_at
+    select distinct on (player) player, name, score, time_ms, created_at, detail
     from scores
     where diff = p_diff and rounds = p_rounds
       and (not p_weekly or created_at >= (date_trunc('week', now() at time zone 'utc') at time zone 'utc'))
@@ -47,9 +70,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select json_build_object(
     'total', (select count(*) from ranked),
     'rows', coalesce((
-      select json_agg(json_build_object('pos', pos, 'name', name, 'score', score, 'time', time_ms, 'me', player = p_player) order by pos)
+      select json_agg(json_build_object('pos', pos, 'name', name, 'score', score, 'time', time_ms, 'at', created_at, 'detail', detail, 'me', player = p_player) order by pos)
       from ranked where pos <= 50), '[]'::json),
-    'mine', (select json_build_object('pos', pos, 'name', name, 'score', score, 'time', time_ms) from ranked where player = p_player)
+    'mine', (select json_build_object('pos', pos, 'name', name, 'score', score, 'time', time_ms, 'at', created_at, 'detail', detail) from ranked where player = p_player)
   );
 $$;
 revoke all on function public.leaderboard(text, integer, boolean, uuid) from public;

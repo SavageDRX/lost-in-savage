@@ -894,6 +894,7 @@
               score: e.score,
               time_ms: e.time,
               seed: e.seed,
+              detail: e.detail,
             }),
           })
         );
@@ -914,7 +915,7 @@
           .map(d => {
             const x = d.data() || {},
               b = q.weekly ? x.week === wk && x.wbest && x.wbest[key] : x.best && x.best[key];
-            return b ? { id: d.id, name: x.name, score: b.score, time: b.time, at: b.at || 0 } : null;
+            return b ? { id: d.id, name: x.name, score: b.score, time: b.time, at: b.at || 0, detail: b.detail } : null;
           })
           .filter(Boolean)
           .sort((a, b) => byScoreTime(a, b) || a.at - b.at)
@@ -931,7 +932,7 @@
           tag = key + ':' + e.seed;
         const seeds = Array.isArray(d.seeds) ? d.seeds : [];
         if (seeds.includes(tag)) throw Object.assign(new Error('dup'), { code: 'duplicate' });
-        const ent = { score: e.score, time: e.time, at: Date.now() };
+        const ent = { score: e.score, time: e.time, at: Date.now(), detail: e.detail };
         const best = { ...(d.best || {}) },
           wbest = d.week === wk ? { ...(d.wbest || {}) } : {};
         if (better(ent, best[key])) best[key] = ent;
@@ -961,8 +962,34 @@
   const byScoreTime = (a, b) =>
     b.score - a.score || (a.time == null ? 1e12 : a.time) - (b.time == null ? 1e12 : b.time);
   // shared data is untrusted: keep only well-formed rows with acceptable names
+  // when a score was set: "26 Nov", with the year if it isn't this year; dates from the future are refused
+  const toDate = at => {
+    const d = new Date(typeof at === 'number' ? at : String(at || ''));
+    return isNaN(d) ? null : d;
+  };
+  const fmtDate = at => {
+    const d = toDate(at);
+    if (!d) return '';
+    const o = { day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== new Date().getFullYear()) o.year = '2-digit';
+    return d.toLocaleDateString('en-GB', o);
+  };
+  const fmtDateLong = at => {
+    const d = toDate(at);
+    return d
+      ? d.toLocaleString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+  };
+  const notFuture = r => !r.at || (toDate(r.at) && toDate(r.at).getTime() <= Date.now() + 10 * 60000);
   const goodRow = (r, rounds) =>
     r &&
+    notFuture(r) &&
     typeof r.score === 'number' &&
     r.score >= 0 &&
     r.score <= rounds * 5000 &&
@@ -1004,8 +1031,9 @@
         foot(0);
       return;
     }
+    el.rows = [];
     const li = (r, pos) =>
-      `<li class="${r.me ? 'me' : ''}"><span class="pos">${pos}</span><span class="nm">${esc(r.name)}</span><span class="tm">${fmtTime(r.time)}</span><span class="sc">${fmt(r.score)}</span></li>`;
+      `<li class="${r.me ? 'me' : ''}${Array.isArray(r.detail) && r.detail.length ? ' has' : ''}" data-i="${el.rows.push(r) - 1}" title="Show this game's rounds"><span class="pos">${pos}</span><span class="nm">${esc(r.name)}</span><span class="dt"${r.at ? ` title="${esc(fmtDateLong(r.at))}"` : ''}>${r.at ? esc(fmtDate(r.at)) : ''}</span><span class="tm">${fmtTime(r.time)}</span><span class="sc">${fmt(r.score)}</span></li>`;
     const mine = rows.some(r => r.me)
       ? null
       : res.mine && goodRow(res.mine, q.rounds)
@@ -1019,6 +1047,55 @@
       '</ol>' +
       foot(res.total);
   }
+  // click a row to see that game's rounds: map, where the spot was and where they pinned it
+  const unit = x => (typeof x === 'number' && x >= -0.05 && x <= 1.05 ? Math.min(1, Math.max(0, x)) : null);
+  function roundsHtml(r) {
+    const det = Array.isArray(r.detail) ? r.detail.slice(0, 20) : [];
+    if (!det.length) return '<div class="empty">No round details were saved for this game.</div>';
+    return (
+      '<div class="rounds">' +
+      det
+        .map((x, i) => {
+          const m = x && INDEX.find(q => q.id === x.m);
+          if (!m)
+            return `<div class="rcard"><div class="rmap"></div><div class="rnm">${i + 1}. Unknown map</div></div>`;
+          const pick = x.p && INDEX.find(q => q.id === x.p);
+          const pts = typeof x.pts === 'number' ? Math.max(0, Math.min(5000, Math.round(x.pts))) : 0;
+          const ms = typeof x.ms === 'number' && x.ms >= 0 ? x.ms : null;
+          const tu = unit(x.tu),
+            tv = unit(x.tv),
+            u = unit(x.u),
+            v = unit(x.v);
+          let svg = '';
+          const ok = x.p === x.m;
+          if (tu != null && tv != null) {
+            if (ok && u != null && v != null)
+              svg += `<line x1="${u * 1000}" y1="${v * 1000}" x2="${tu * 1000}" y2="${tv * 1000}" stroke="#0d0a07" stroke-width="34" stroke-linecap="round"/><line x1="${u * 1000}" y1="${v * 1000}" x2="${tu * 1000}" y2="${tv * 1000}" stroke="#f0c46a" stroke-width="16" stroke-linecap="round" stroke-dasharray="40 30"/><circle cx="${u * 1000}" cy="${v * 1000}" r="62" fill="#f0c46a" stroke="#0d0a07" stroke-width="20"/>`;
+            svg += `<circle cx="${tu * 1000}" cy="${tv * 1000}" r="62" fill="#7fb24a" stroke="#0d0a07" stroke-width="20"/>`;
+          }
+          const dist =
+            ok && tu != null && u != null ? Math.hypot((u - tu) * m.W, (v - tv) * m.H).toFixed(1) + ' tiles' : '';
+          const sub = !x.p ? 'out of time' : ok ? dist || 'right map' : `said ${pick ? esc(pick.name) : 'another map'}`;
+          return `<div class="rcard ${ok ? '' : 'miss'}"><div class="rmap" style="${thumbStyle(m, 84)}"><svg viewBox="0 0 1000 1000">${svg}</svg></div><div class="rnm" title="${esc(m.name)}">${i + 1}. ${esc(m.name)}</div><div class="rsub">${sub}${ms != null ? ' · ' + fmtTime(ms) : ''}</div><div class="rpts">${fmt(pts)}</div></div>`;
+        })
+        .join('') +
+      '</div><div class="rkey"><i class="k1"></i>the spot <i class="k2"></i>their pin</div>'
+    );
+  }
+  function boardClick(e) {
+    const row = e.target.closest('li[data-i]');
+    if (!row || !this.rows) return;
+    const open = row.nextElementSibling && row.nextElementSibling.classList.contains('detail');
+    this.querySelectorAll('li.detail').forEach(d => d.remove());
+    this.querySelectorAll('li.open').forEach(d => d.classList.remove('open'));
+    if (open) return;
+    const r = this.rows[+row.dataset.i];
+    if (!r) return;
+    row.classList.add('open');
+    row.insertAdjacentHTML('afterend', `<li class="detail">${roundsHtml(r)}</li>`);
+  }
+  $('bmBoard').addEventListener('click', boardClick);
+  $('endBoard').addEventListener('click', boardClick);
   const segPick = (el, val) => {
     for (const b of el.children) b.classList.toggle('on', b.dataset.v === String(val));
   };
@@ -1085,6 +1162,22 @@
     endWeekly = v === 'w';
     if (game) renderEndBoard();
   });
+  // the rounds of a game, as saved with a posted score (positions are 0–1 across the minimap)
+  const r3 = x => Math.round(x * 1000) / 1000;
+  function gameDetail(g) {
+    return g.res.map(r => {
+      const d = { m: r.m.id, p: r.pick ? r.pick.id : null, pts: r.pts, ms: Math.round(r.ms || 0) };
+      if (r.spot) {
+        d.tu = r3(r.spot.x / (r.m.W * 100));
+        d.tv = r3(1 - r.spot.y / (r.m.H * 100));
+      }
+      if (r.ok && r.pin) {
+        d.u = r3(r.pin.u);
+        d.v = r3(r.pin.v);
+      }
+      return d;
+    });
+  }
   $('nameBtn').onclick = async () => {
     const n = $('nameIn').value.trim().replace(/\s+/g, ' '),
       p = nameProblem(n);
@@ -1107,6 +1200,7 @@
         score: g.score,
         time: Math.min(Math.round(usedMs()), 86400000),
         seed: g.seed,
+        detail: gameDetail(g),
       });
       g.posted = true;
       store.set('lis_name', n);
