@@ -8,7 +8,7 @@ By **Necro**. Version 1.4. Map list and play counts come from [savagedrx.com](ht
 
 - 446 maps, each rebuilt from its heightmap, its three terrain texture layers, its real props, NPCs and grass
 - **Very easy** (the original S2 Games maps plus the best-known maps), **Easy**, **Medium**, **Hard** and **Every map**, based on how often each map is played on the Savage DRX servers
-- Full marks for a pin within 3.2 tiles of the real spot, with points tapering off gently beyond that
+- Full marks for a pin within 3.8 tiles of the real spot, with points tapering off gently beyond that
 - 5 rounds by default (3, 10, 15 or 20 in Settings, for fun: only 5-round games count for the leaderboard). Every game from Play is new and its seed is never shown; to play the same maps and spots as friends, make a code under **Play a friend's game** (code games don't go on the leaderboard)
 - A clock that runs while you look around and stops when you guess
 - **Leaderboards**: when you finish a 5-round game you can post your score. Every difficulty has a weekly board (new each Monday at 00:00 GMT) and an all-time board, showing each player's best game; equal scores go to the quicker time. Open them from **Leaderboards** at the top of the page

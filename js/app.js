@@ -420,7 +420,11 @@
     if (!game.cur.pin) return;
     score();
   };
-  const ptsFor = (dist, m) => (dist < 3.2 ? 5000 : Math.round(5000 * Math.exp(-(dist - 3.2) / (m.W * 0.4))));
+  // scoring: full marks within FULL_TILES of the spot, then points fall away more slowly on bigger maps
+  const FULL_TILES = 3.8,
+    FALLOFF = 0.45;
+  const ptsFor = (dist, m) =>
+    dist < FULL_TILES ? 5000 : Math.round(5000 * Math.exp(-(dist - FULL_TILES) / (m.W * FALLOFF)));
   function score() {
     const c = game.cur,
       m = c.m,
@@ -1476,7 +1480,7 @@
   };
   $('hostBtn').onclick = () => openLobby(null);
   // dist from points (the server keeps points, not distance)
-  const distFor = (pts, m) => (pts >= 5000 ? null : 3.2 - m.W * 0.4 * Math.log(Math.max(pts, 1) / 5000));
+  const distFor = (pts, m) => (pts >= 5000 ? null : FULL_TILES - m.W * FALLOFF * Math.log(Math.max(pts, 1) / 5000));
   // other players' pins: smaller, with the name to the side so it doesn't cover the "Here" label
   const PIN2 = (x, y, col, label) =>
     `<g transform="translate(${x} ${y}) scale(.72)"><path d="M0 0 C-14 -22 -22 -32 -22 -44 A22 22 0 1 1 22 -44 C22 -32 14 -22 0 0Z" fill="${col}" stroke="#0d0a07" stroke-width="5"/><circle cy="-44" r="8" fill="#0d0a07"/><text x="30" y="-36" font-family="Inter,sans-serif" font-weight="700" font-size="34" fill="#fff" stroke="#0d0a07" stroke-width="7" paint-order="stroke">${label}</text></g>`;
