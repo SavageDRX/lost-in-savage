@@ -1,12 +1,12 @@
 # Keeps the Supabase project (leaderboards + lobbies) from being paused.
 # Supabase pauses free projects that see too little database activity over 7 days,
-# so this asks the database for a leaderboard a few times a day.
+# so this asks the database for a leaderboard once a day (6 days to spare if a run is ever missed).
 # It reads the project URL and public key from js/config.js, so there's nothing to set up.
 name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: '23 */6 * * *' # every 6 hours (UTC)
+    - cron: '23 4 * * *' # every day at 04:23 UTC
   workflow_dispatch: # lets you run it by hand from the Actions tab
 
 permissions:
@@ -46,9 +46,9 @@ jobs:
       # GitHub switches off scheduled jobs in repos with no activity for 60 days.
       # A tiny commit on the 1st of each month keeps this job running forever.
       - name: Monthly heartbeat
-        if: github.event_name == 'schedule' && startsWith(github.event.schedule, '23') && github.run_attempt == 1
+        if: github.event_name == 'schedule' && github.run_attempt == 1
         run: |
-          [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" -lt 6 ] || exit 0
+          [ "$(date -u +%d)" = "01" ] || exit 0
           date -u +"%Y-%m-%d %H:%M UTC" > .github/heartbeat.txt
           git config user.name "keep-awake bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
