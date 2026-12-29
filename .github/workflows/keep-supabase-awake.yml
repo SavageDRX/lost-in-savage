@@ -1,0 +1,57 @@
+# Keeps the Supabase project (leaderboards + lobbies) from being paused.
+# Supabase pauses free projects that see too little database activity over 7 days,
+# so this asks the database for a leaderboard a few times a day.
+# It reads the project URL and public key from js/config.js, so there's nothing to set up.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '23 */6 * * *' # every 6 hours (UTC)
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write # only used once a month to update .github/heartbeat.txt (see below)
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ask the database for a leaderboard
+        run: |
+          URL=$(grep -oP "supabaseUrl:\s*['\"]\K[^'\"]+" js/config.js | sed -E 's#/+$##; s#/rest/v1$##')
+          KEY=$(grep -oP "supabaseAnonKey:\s*['\"]\K[^'\"]+" js/config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Couldn't find supabaseUrl / supabaseAnonKey in js/config.js"
+            exit 1
+          fi
+          AUTH=()
+          case "$KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $KEY") ;; esac
+          ok=0
+          for diff in e m; do
+            CODE=$(curl -s -o /tmp/out.json -w '%{http_code}' --max-time 30 \
+              -X POST "$URL/rest/v1/rpc/leaderboard" \
+              -H "apikey: $KEY" "${AUTH[@]}" -H 'Content-Type: application/json' \
+              -d "{\"p_diff\":\"$diff\",\"p_rounds\":5,\"p_weekly\":true}")
+            echo "leaderboard ($diff): HTTP $CODE"
+            [ "$CODE" = "200" ] && ok=1
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::The database didn't answer. If the project is paused, open it in the Supabase dashboard and press Restore, then run this again."
+            head -c 300 /tmp/out.json; echo
+            exit 1
+          fi
+
+      # GitHub switches off scheduled jobs in repos with no activity for 60 days.
+      # A tiny commit on the 1st of each month keeps this job running forever.
+      - name: Monthly heartbeat
+        if: github.event_name == 'schedule' && startsWith(github.event.schedule, '23') && github.run_attempt == 1
+        run: |
+          [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" -lt 6 ] || exit 0
+          date -u +"%Y-%m-%d %H:%M UTC" > .github/heartbeat.txt
+          git config user.name "keep-awake bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/heartbeat.txt
+          git commit -m "Monthly heartbeat (keeps the scheduled job running)" || exit 0
+          git push
