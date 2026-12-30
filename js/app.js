@@ -1750,7 +1750,7 @@
     }
   }
 
-  /* ---------- settings (top right): same app themes as the Minimap Maker ---------- */
+  /* ---------- settings (top right): same app themes as the Online Map Maker ---------- */
   const PREFS = (() => {
     try {
       const j = JSON.parse(localStorage.getItem('lisPrefs') || 'null');
