@@ -2,7 +2,7 @@
 
 A location-guessing game for the maps of **Savage: The Battle for Newerth**. You're dropped somewhere on a real Savage map, rebuilt in your browser from the map's own files. Look around, work out which map you're on, then pin the spot where you're standing on its minimap.
 
-By **Necro**. Version 1.4. Map list and play counts come from [savagedrx.com](https://savagedrx.com/maps).
+By **Necro**. Version 1.6. Map list and play counts come from [savagedrx.com](https://savagedrx.com/maps).
 
 ## Features
 

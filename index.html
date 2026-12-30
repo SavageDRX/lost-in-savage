@@ -13,22 +13,282 @@
       content="Lost in Savage: a location-guessing game for Savage maps. Look around, name the map, then pin where you're standing."
     />
     <title>Lost in Savage</title>
-    <link rel="icon" type="image/png" href="assets/icon_64.png" />
+    <link rel="icon" type="image/png" href="assets/icon_64.png?v=2" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/style.css?v=1.4.3" />
+    <link rel="preload" as="image" href="assets/bg.webp" />
+    <link rel="stylesheet" href="css/style.css?v=1.6.1" />
   </head>
   <body>
+    <!-- copper lettering for the title, like the Savage DRX logo -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <filter id="lisCopper" x="-4%" y="-25%" width="108%" height="160%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.11 0.04" numOctaves="5" seed="3" result="n1" />
+        <feColorMatrix in="n1" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g1" />
+        <feComponentTransfer in="g1" result="g2">
+          <feFuncR type="linear" slope="1.9" intercept="-0.42" />
+          <feFuncG type="linear" slope="1.9" intercept="-0.42" />
+          <feFuncB type="linear" slope="1.9" intercept="-0.42" />
+        </feComponentTransfer>
+        <feComponentTransfer in="g2" result="tone">
+          <feFuncR type="table" tableValues=".6 .7 .8 .87 .93 .97 .99" />
+          <feFuncG type="table" tableValues=".31 .37 .43 .49 .55 .61 .69" />
+          <feFuncB type="table" tableValues=".15 .17 .2 .22 .25 .28 .33" />
+        </feComponentTransfer>
+        <feTurbulence type="turbulence" baseFrequency="0.06 0.1" numOctaves="3" seed="9" result="n2" />
+        <feColorMatrix in="n2" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g3" />
+        <feComponentTransfer in="g3" result="crack">
+          <feFuncR type="table" tableValues=".5 .93 1 1 1 1 1" />
+          <feFuncG type="table" tableValues=".45 .91 1 1 1 1 1" />
+          <feFuncB type="table" tableValues=".4 .9 1 1 1 1 1" />
+        </feComponentTransfer>
+        <feBlend in="tone" in2="crack" mode="multiply" result="tone1" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="5" result="n3" />
+        <feColorMatrix in="n3" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g4" />
+        <feComponentTransfer in="g4" result="grain">
+          <feFuncR type="table" tableValues=".72 .9 1 1.05" />
+          <feFuncG type="table" tableValues=".7 .9 1 1.05" />
+          <feFuncB type="table" tableValues=".68 .9 1 1.05" />
+        </feComponentTransfer>
+        <feBlend in="tone1" in2="grain" mode="multiply" result="tone2" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="ab" />
+        <feDiffuseLighting in="ab" surfaceScale="1.6" diffuseConstant="1.08" lighting-color="#fff" result="lit">
+          <feDistantLight azimuth="235" elevation="55" />
+        </feDiffuseLighting>
+        <feBlend in="tone2" in2="lit" mode="multiply" result="shaded" />
+        <feSpecularLighting
+          in="ab"
+          surfaceScale="4"
+          specularConstant=".18"
+          specularExponent="22"
+          lighting-color="#ffe2b0"
+          result="spec"
+        >
+          <feDistantLight azimuth="235" elevation="55" />
+        </feSpecularLighting>
+        <feComposite in="spec" in2="SourceAlpha" operator="in" result="spec2" />
+        <feComposite in="shaded" in2="spec2" operator="arithmetic" k2="1" k3="1" result="lit2" />
+        <feComposite in="lit2" in2="SourceAlpha" operator="in" result="letters" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="sb" />
+        <feOffset in="sb" dy="4" result="so" />
+        <feFlood flood-color="#000" flood-opacity=".8" />
+        <feComposite in2="so" operator="in" result="shadow" />
+        <feMerge>
+          <feMergeNode in="shadow" />
+          <feMergeNode in="letters" />
+        </feMerge>
+      </filter>
+      <filter id="lisCopperSm" x="-4%" y="-25%" width="108%" height="160%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.2 0.07" numOctaves="4" seed="3" result="n1" />
+        <feColorMatrix in="n1" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g1" />
+        <feComponentTransfer in="g1" result="g2">
+          <feFuncR type="linear" slope="1.9" intercept="-0.42" />
+          <feFuncG type="linear" slope="1.9" intercept="-0.42" />
+          <feFuncB type="linear" slope="1.9" intercept="-0.42" />
+        </feComponentTransfer>
+        <feComponentTransfer in="g2" result="tone">
+          <feFuncR type="table" tableValues=".6 .7 .8 .87 .93 .97 .99" />
+          <feFuncG type="table" tableValues=".31 .37 .43 .49 .55 .61 .69" />
+          <feFuncB type="table" tableValues=".15 .17 .2 .22 .25 .28 .33" />
+        </feComponentTransfer>
+        <feTurbulence type="turbulence" baseFrequency="0.06 0.1" numOctaves="3" seed="9" result="n2" />
+        <feColorMatrix in="n2" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g3" />
+        <feComponentTransfer in="g3" result="crack">
+          <feFuncR type="table" tableValues=".5 .93 1 1 1 1 1" />
+          <feFuncG type="table" tableValues=".45 .91 1 1 1 1 1" />
+          <feFuncB type="table" tableValues=".4 .9 1 1 1 1 1" />
+        </feComponentTransfer>
+        <feBlend in="tone" in2="crack" mode="multiply" result="tone1" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="5" result="n3" />
+        <feColorMatrix in="n3" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g4" />
+        <feComponentTransfer in="g4" result="grain">
+          <feFuncR type="table" tableValues=".72 .9 1 1.05" />
+          <feFuncG type="table" tableValues=".7 .9 1 1.05" />
+          <feFuncB type="table" tableValues=".68 .9 1 1.05" />
+        </feComponentTransfer>
+        <feBlend in="tone1" in2="grain" mode="multiply" result="tone2" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.7" result="ab" />
+        <feDiffuseLighting in="ab" surfaceScale="1" diffuseConstant="1.08" lighting-color="#fff" result="lit">
+          <feDistantLight azimuth="235" elevation="55" />
+        </feDiffuseLighting>
+        <feBlend in="tone2" in2="lit" mode="multiply" result="shaded" />
+        <feSpecularLighting
+          in="ab"
+          surfaceScale="2.2"
+          specularConstant=".18"
+          specularExponent="22"
+          lighting-color="#ffe2b0"
+          result="spec"
+        >
+          <feDistantLight azimuth="235" elevation="55" />
+        </feSpecularLighting>
+        <feComposite in="spec" in2="SourceAlpha" operator="in" result="spec2" />
+        <feComposite in="shaded" in2="spec2" operator="arithmetic" k2="1" k3="1" result="lit2" />
+        <feComposite in="lit2" in2="SourceAlpha" operator="in" result="letters" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb" />
+        <feOffset in="sb" dy="2" result="so" />
+        <feFlood flood-color="#000" flood-opacity=".8" />
+        <feComposite in2="so" operator="in" result="shadow" />
+        <feMerge>
+          <feMergeNode in="shadow" />
+          <feMergeNode in="letters" />
+        </feMerge>
+      </filter>
+    </svg>
+    <!-- landing page: shown when the site opens and when you click the logo -->
+    <div id="landing">
+      <div class="lnd-top">
+        <button class="lnd-ico" id="lndHow" type="button" aria-label="How to play" title="How to play">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <path d="M12 17h.01" /></svg
+          ><span>How to play</span>
+        </button>
+        <a
+          class="lnd-ico"
+          href="https://linktr.ee/SavageDRX"
+          target="_blank"
+          rel="noopener"
+          aria-label="Socials"
+          title="Socials"
+          ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg
+          ><span>Socials</span></a
+        >
+        <button
+          class="lnd-ico"
+          id="lndProj"
+          type="button"
+          aria-haspopup="true"
+          aria-label="Other projects"
+          title="Other projects"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" /></svg
+          ><span>Other projects</span
+          ><svg class="dn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <button class="lnd-ico" id="lndSet" type="button" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+            /></svg
+          ><span>Settings</span>
+        </button>
+      </div>
+      <div class="lnd-in">
+        <div class="lnd-left">
+          <div class="lnd-title">
+            <img src="assets/icon_192.webp?v=2" width="192" height="192" decoding="async" alt="" />
+            <h1>
+              <span class="l1" aria-hidden="true">Lost in</span
+              ><span class="l2wrap" aria-hidden="true"
+                ><span class="l2">S<span class="lam">V</span>V<span class="lam">V</span>GE</span></span
+              ><span class="sr">Lost in Savage</span>
+            </h1>
+          </div>
+          <p class="lnd-tag">How well do you know Newerth?</p>
+          <div class="lnd-photos" aria-hidden="true">
+            <figure class="ph p1" data-map="snowblind">
+              <span class="ph-map"
+                ><img src="assets/mm_snowblind.webp" alt="" width="512" height="512" decoding="async" /><span
+                  class="ph-pin"
+                ></span
+              ></span>
+              <figcaption>Snowblind</figcaption>
+            </figure>
+            <figure class="ph p2" data-map="eden2">
+              <span class="ph-map"
+                ><img src="assets/mm_eden2.webp" alt="" width="512" height="512" decoding="async" /><span
+                  class="ph-pin"
+                ></span
+              ></span>
+              <figcaption>Eden2</figcaption>
+            </figure>
+            <figure class="ph p3" data-map="izi">
+              <span class="ph-map"
+                ><img src="assets/mm_izi.webp" alt="" width="512" height="512" decoding="async" /><span
+                  class="ph-pin"
+                ></span
+              ></span>
+              <figcaption>Izi</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="lnd-right">
+          <p class="lnd-sub">
+            You're dropped somewhere on Newerth.<br />Name the map, then pin the spot you're standing on.
+          </p>
+          <div class="lnd-playgrp">
+            <button class="lnd-btn play" id="playBtn" type="button">Play</button>
+            <div class="lnd-maps">
+              <div class="seg" id="segPool">
+                <button data-v="v" data-tip="Very easy">Very easy<small id="cntV"></small></button>
+                <button data-v="e" data-tip="Easy">Easy<small id="cntE">200+ plays</small></button>
+                <button data-v="m" data-tip="Medium">Medium<small id="cntM">110–199</small></button>
+                <button data-v="h" data-tip="Hard">Hard<small id="cntH">25–109</small></button>
+                <button data-v="a" data-tip="Every map">Every map<small id="allCount">all</small></button>
+              </div>
+            </div>
+          </div>
+          <div class="lnd-best" id="bestTxt"></div>
+          <div class="roundsnote" id="roundsNote" hidden></div>
+          <button class="lnd-btn board" id="lndBoard" type="button">Leaderboards</button>
+          <div class="lnd-more">
+            <details class="lnd-friend">
+              <summary>Play a friend's game</summary>
+
+              <p class="sub" style="margin: 4px 0 10px">
+                Everyone who enters the same code gets the same maps and the same spots. Code games are just for fun, so
+                they can't go on the leaderboard.
+              </p>
+              <div class="codebox">
+                <input type="text" id="codeIn" placeholder="e.g. E5-483920" maxlength="12" /><button
+                  class="btn"
+                  id="codeBtn"
+                >
+                  Play code
+                </button>
+              </div>
+              <button class="link newcode" id="newCodeBtn" type="button">
+                Make a new code to share (uses your maps and rounds)
+              </button>
+            </details>
+            <button class="lnd-link" id="hostBtn" type="button" hidden>Host a lobby</button>
+          </div>
+        </div>
+      </div>
+      <div class="lnd-foot">Lost in Savage v1.6 · by Necro</div>
+    </div>
     <header>
-      <button class="logo" id="logoBtn" type="button" title="Main menu">
-        <img src="assets/icon_192.png" alt="Lost in Savage: back to the main menu" />
+      <button class="logo" id="logoBtn" type="button" title="Home">
+        <img
+          src="assets/icon_192.webp?v=2"
+          width="192"
+          height="192"
+          decoding="async"
+          alt="Lost in Savage: back to the home page"
+        />
       </button>
       <div>
-        <h1>Lost in Savage</h1>
+        <h1>
+          <span aria-hidden="true">Lost in S<span class="lam">V</span>V<span class="lam">V</span>GE</span
+          ><span class="sr">Lost in Savage</span>
+        </h1>
         <p>Look around, name the Savage map, then pin the spot where you're standing.</p>
       </div>
       <div class="hright">
@@ -37,7 +297,7 @@
             <path d="M3 10.5 12 3l9 7.5" />
             <path d="M5 9v12h14V9" />
             <path d="M10 21v-6h4v6" /></svg
-          >Main menu
+          >Home
         </button>
         <button class="btn" id="boardNav" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -109,7 +369,7 @@
               ></span
             >
           </div>
-          <div class="verline" style="margin-top: 8px">Lost in Savage v1.4 · by Necro</div>
+          <div class="verline" style="margin-top: 8px">Lost in Savage v1.6 · by Necro</div>
         </div>
         <button class="btn" id="setBtn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -146,7 +406,7 @@
           <p class="setnote">Only 5-round games count for the leaderboard. Back to 5 each time you visit.</p>
           <h3>Your scores</h3>
           <button class="btn" id="resetBest" type="button" style="width: 100%">Reset best scores</button>
-          <div class="verline">Lost in Savage v1.4 · by Necro</div>
+          <div class="verline">Lost in Savage v1.6 · by Necro</div>
         </div>
       </div>
     </header>
@@ -177,10 +437,17 @@
           </div>
           <span class="chip vhint" id="vhint">Drag to look around · scroll to zoom</span>
           <div id="intro">
-            <img src="assets/icon_192.png" alt="" />
-            <h2>Lost in Savage</h2>
+            <div class="lnd-title">
+              <img src="assets/icon_192.webp?v=2" width="192" height="192" decoding="async" alt="" />
+              <h2>
+                <span class="l1" aria-hidden="true">Lost in</span
+                ><span class="l2wrap" aria-hidden="true"
+                  ><span class="l2">S<span class="lam">V</span>V<span class="lam">V</span>GE</span></span
+                ><span class="sr">Lost in Savage</span>
+              </h2>
+            </div>
             <p>Choose your maps, then press Play to begin.</p>
-            <button id="introPlay" type="button">Play</button>
+            <button class="lnd-btn play" id="introPlay" type="button">Play</button>
           </div>
           <div class="loading" id="loading" hidden>
             <div class="spin"></div>
@@ -196,58 +463,10 @@
       <div class="rightcol">
         <!-- start -->
         <section class="card" id="pStart">
-          <h2>New game</h2>
+          <h2>Map selection</h2>
           <p class="sub">
-            You'll be dropped somewhere on a map from the Savage DRX servers. Work out which map it is, then pin your
-            spot on its minimap.
+            Choose your maps and press Play on the home page. The maps to pick from show up here during a game.
           </p>
-          <div class="row">
-            <label class="t">Maps</label>
-            <div class="seg" id="segPool">
-              <button data-v="v" data-tip="Very easy">Very easy<small id="cntV"></small></button>
-              <button data-v="e" data-tip="Easy">Easy<small id="cntE">200+ plays</small></button>
-              <button data-v="m" data-tip="Medium">Medium<small id="cntM">110–199</small></button>
-              <button data-v="h" data-tip="Hard">Hard<small id="cntH">25–109</small></button>
-              <button data-v="a" data-tip="Every map">Every map<small id="allCount">all</small></button>
-            </div>
-          </div>
-          <button class="btn primary big" id="playBtn">Play</button>
-          <div class="roundsnote" id="roundsNote" hidden></div>
-          <div class="best" id="bestTxt"></div>
-          <details>
-            <summary>Play a friend's game</summary>
-            <p class="sub" style="margin: 4px 0 10px">
-              Everyone who enters the same code gets the same maps and the same spots. Code games are just for fun, so
-              they can't go on the leaderboard.
-            </p>
-            <div class="codebox">
-              <input type="text" id="codeIn" placeholder="e.g. E5-483920" maxlength="12" /><button
-                class="btn"
-                id="codeBtn"
-              >
-                Play code
-              </button>
-            </div>
-            <button class="link newcode" id="newCodeBtn" type="button">
-              Make a new code to share (uses your maps and rounds)
-            </button>
-          </details>
-          <div class="ranked" id="boardCard">
-            <h3>Leaderboards <span class="tag">Global</span></h3>
-            <p>
-              When you finish a 5-round game you can post your score. Every difficulty has a weekly board (new each
-              Monday at 00:00 GMT) and an all-time board. Equal scores go to the quicker time.
-            </p>
-            <div class="rrow"><button class="btn primary" id="boardBtn" type="button">View leaderboards</button></div>
-          </div>
-          <div class="ranked lobbycard" id="lobbyCard" hidden>
-            <h3>Play with friends <span class="tag">Live</span></h3>
-            <p>
-              Host a lobby with the maps chosen above and send your friends the invite link. Everyone gets the same
-              spots and plays each round together.
-            </p>
-            <div class="rrow"><button class="btn primary" id="hostBtn" type="button">Host a lobby</button></div>
-          </div>
         </section>
 
         <!-- lobby -->
@@ -460,6 +679,6 @@
 
     <script src="js/config.js?v=1.2.4"></script>
     <script src="js/renderer.js?v=1.2"></script>
-    <script src="js/app.js?v=1.4.4"></script>
+    <script src="js/app.js?v=1.6.1"></script>
   </body>
 </html>

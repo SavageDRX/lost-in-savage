@@ -261,10 +261,14 @@
       $('roundsNote').innerHTML =
         `Playing <b>${opts.rounds} rounds</b>, so these games won't count for the leaderboard. <button class="link" id="roundsBack" type="button">Back to 5</button>`;
   }
-  function thumbStyle(m, size) {
-    const c = 15,
-      s = size / 96;
-    return `background-size:${1440 * s}px auto;background-position:-${(m.t % c) * 96 * s}px -${Math.floor(m.t / c) * 96 * s}px`;
+  // map thumbnails come from one sprite sheet (15 across). Sizes and positions are in %, so a
+  // thumbnail always shows the whole minimap, whatever size its box turns out to be.
+  const THUMB_COLS = 15;
+  let thumbRows = 31; // the sheet's rows; checked against the real image once it loads
+  function thumbStyle(m) {
+    const col = m.t % THUMB_COLS,
+      row = Math.floor(m.t / THUMB_COLS);
+    return `background-size:${THUMB_COLS * 100}% auto;background-position:${((col / (THUMB_COLS - 1)) * 100).toFixed(4)}% ${((row / Math.max(1, thumbRows - 1)) * 100).toFixed(4)}%`;
   }
   // bump when map data changes so browsers don't keep an old copy of the map list
   const DATA_V = '1.4';
@@ -324,6 +328,7 @@
     $('search').value = '';
     $('intro').hidden = true;
     $('menuBtn').hidden = false;
+    showLanding(false);
     nextRound();
   }
   async function nextRound() {
@@ -369,13 +374,6 @@
           `<button class="mapbtn" data-id="${esc(m.id)}" title="${esc(m.name)} by ${esc(m.author)}"><div class="th" style="${thumbStyle(m, 112)}"></div><div class="nm">${esc(m.name)}</div><div class="pl">${fmt(m.plays)} plays</div></button>`
       )
       .join('');
-    for (const b of $('grid').querySelectorAll('.th')) {
-      const w = b.clientWidth || 112;
-      if (w !== 112) {
-        const m = INDEX.find(x => x.id === b.parentNode.dataset.id);
-        b.setAttribute('style', thumbStyle(m, w));
-      }
-    }
   }
   $('search').addEventListener('input', renderGrid);
   $('grid').addEventListener('click', e => {
@@ -559,10 +557,88 @@
     $('menuBtn').hidden = true;
     $('statusL').textContent = 'Every view is a real spot on a real Savage map, rebuilt from the map files.';
     $('statusR').textContent = '';
+    showLanding(true); // the home page is the menu now
   }
-  $('againBtn').onclick = () => (game && game.lobby && lob ? lobbyAgain() : mainMenu());
+  // Play again: straight into a new game with the same maps and rounds
+  $('againBtn').onclick = () =>
+    game && game.lobby && lob
+      ? lobbyAgain()
+      : start(opts.pool, opts.rounds, Math.floor(Math.random() * 900000) + 100000, true);
   $('menuBtn').onclick = mainMenu;
+  // home page: maps and Play live there; the logo and Home come back to it
+  function showLanding(on) {
+    $('landing').hidden = !on;
+    document.documentElement.classList.toggle('onlanding', on);
+    if (!on) {
+      $('setPop').classList.remove('open');
+      $('projPop').classList.remove('open');
+    }
+    if (typeof alignLams === 'function') requestAnimationFrame(alignLams);
+  }
+  // a pin at a random spot on each minimap of the home page, moved every time it shows
+  const PIN_SVG =
+    '<svg viewBox="-26 -72 52 76" aria-hidden="true"><path d="M0 0 C-14 -22 -22 -32 -22 -44 A22 22 0 1 1 22 -44 C22 -32 14 -22 0 0Z" fill="#f0c46a" stroke="#0d0a07" stroke-width="4"/><circle cy="-44" r="8" fill="#0d0a07"/></svg>';
+  // one fixed pin per minimap, each on a real standing spot (from the game's own spot picker)
+  const LANDING_PINS = { snowblind: [0.181, 0.309], eden2: [0.692, 0.727], izi: [0.641, 0.503] };
+  function placeLandingPins() {
+    document.querySelectorAll('#landing .ph').forEach((fig, i) => {
+      const el = fig.querySelector('.ph-pin'),
+        p = LANDING_PINS[fig.dataset.map];
+      if (!el || !p) return;
+      el.innerHTML = PIN_SVG;
+      el.style.left = p[0] * 100 + '%';
+      el.style.top = p[1] * 100 + '%';
+      el.style.animationDelay = 0.9 + i * 0.18 + 's';
+      el.classList.add('drop');
+      // drop in once, then stay put (no replay when you come back to the home page)
+      el.addEventListener(
+        'animationend',
+        () => {
+          el.classList.remove('drop');
+          el.style.opacity = 1;
+        },
+        { once: true }
+      );
+    });
+  }
+  placeLandingPins();
+  // the title's A has no crossbar: it's a V turned round. Turn it about the right point so it
+  // sits on the same line as the other letters, whatever font the browser ends up using.
+  function alignLams() {
+    const ctx = document.createElement('canvas').getContext('2d');
+    document.querySelectorAll('.lam').forEach(el => {
+      if (!el.getClientRects().length) return;
+      const cs = getComputedStyle(el),
+        fs = parseFloat(cs.fontSize);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const asc = ctx.measureText('V').actualBoundingBoxAscent;
+      // offsetTop is the layout position, so animations and the turn itself don't affect it
+      const probe = document.createElement('i');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      el.appendChild(probe);
+      const base = probe.offsetTop;
+      probe.remove();
+      if (asc > 0 && fs > 0) el.style.transformOrigin = `50% ${((base - asc / 2) / fs).toFixed(4)}em`;
+    });
+  }
+  alignLams();
+  if (document.fonts) {
+    document.fonts.ready.then(alignLams);
+    document.fonts.addEventListener('loadingdone', alignLams);
+  }
   $('logoBtn').onclick = mainMenu;
+  $('lndSet').onclick = e => {
+    e.stopPropagation();
+    $('projPop').classList.remove('open');
+    $('setPop').classList.toggle('open');
+  };
+  $('lndProj').onclick = e => {
+    e.stopPropagation();
+    $('setPop').classList.remove('open');
+    $('projPop').classList.toggle('open');
+  };
+  $('lndBoard').onclick = () => openBoards();
+  $('lndHow').onclick = () => ($('howModal').hidden = false);
   $('introPlay').onclick = () => $('playBtn').click();
   // Wordle-style result: one square per round
   const SHARE_URL = 'https://savagedrx.github.io/lost-in-savage/';
@@ -1031,7 +1107,9 @@
     if (!rows.length) {
       el.innerHTML =
         head +
-        `<div class="empty">No scores yet${q.weekly ? ' this week' : ''}. Finish a ${POOLS[q.diff].label} game to be the first!</div>` +
+        (q.weekly
+          ? `<div class="empty">No scores yet this week. The weekly board starts fresh every Monday at 00:00 GMT, and earlier scores stay on the all-time board.<br /><button class="link toAll" type="button" data-seg="${el.id === 'endBoard' ? 'endPeriod' : 'bmPeriod'}">See the all-time board</button></div>`
+          : `<div class="empty">No scores yet. Finish a ${POOLS[q.diff].label} game to be the first!</div>`) +
         foot(0);
       return;
     }
@@ -1128,7 +1206,6 @@
     bq.diff = v;
     refreshBoards();
   });
-  $('boardBtn').onclick = openBoards;
   $('boardNav').onclick = openBoards;
   $('boardClose').onclick = () => ($('boardModal').hidden = true);
   $('boardModal').addEventListener('click', e => {
@@ -1162,6 +1239,14 @@
     segPick($('endPeriod'), endWeekly ? 'w' : 'a');
     renderBoard($('endBoard'), { diff: game.pool, rounds: game.rounds, weekly: endWeekly });
   }
+  // "See the all-time board" on an empty weekly board
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.toAll');
+    if (b) {
+      const s = $(b.dataset.seg);
+      if (s) s.querySelector('[data-v="a"]').click();
+    }
+  });
   segClick('endPeriod', v => {
     endWeekly = v === 'w';
     if (game) renderEndBoard();
@@ -1231,7 +1316,7 @@
   // without a leaderboard backend (e.g. a plain static copy) the game still works, just without the boards
   boardReady.then(() => {
     if (!BOARD) {
-      $('boardCard').hidden = true;
+      $('lndBoard').hidden = true;
       $('boardNav').hidden = true;
     }
   });
@@ -1305,6 +1390,7 @@
     lob = { code: code || null, d: null, sent: 0, applied: 0, fails: 0, busy: false, timer: 0 };
     $('intro').hidden = true;
     $('menuBtn').hidden = false;
+    showLanding(false);
     $('lobName').value = store.get('lis_name') || '';
     $('lobMsg2').textContent = '';
     $('lobMsg2').classList.remove('bad');
@@ -1512,6 +1598,7 @@
     $('search').value = '';
     $('intro').hidden = true;
     $('menuBtn').hidden = false;
+    showLanding(false);
     if (d.state === 'done') {
       game.i = d.rounds;
       return finish();
@@ -1903,6 +1990,8 @@
     if (e.key === 'Escape') {
       $('setPop').classList.remove('open');
       $('projPop').classList.remove('open');
+      // Escape also closes the leaderboards and How to play windows
+      for (const id of ['boardModal', 'howModal']) if ($(id)) $(id).hidden = true;
     }
   });
   const CUR_SRC = new Image();
@@ -2010,6 +2099,21 @@
       setLoading(true, 'Could not load the map list.');
       return;
     }
+    // fetch the map thumbnails in the background once the page is idle, so the first map list shows at once,
+    // and read the sheet's real size (rows of 15) from it
+    const warmThumbs = () => {
+      const im = new Image();
+      im.onload = () => {
+        const rows = Math.round(im.naturalHeight / (im.naturalWidth / THUMB_COLS));
+        if (rows && rows !== thumbRows) {
+          thumbRows = rows;
+          if (game && game.cur) renderGrid();
+        }
+      };
+      im.src = 'assets/thumbs.jpg';
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(warmThumbs, { timeout: 4000 });
+    else setTimeout(warmThumbs, 2500);
     $('allCount').textContent = `all ${INDEX.length}`;
     $('cntE').textContent = `${INDEX.filter(POOLS.e.f).length} maps`;
     $('cntM').textContent = `${INDEX.filter(POOLS.m.f).length} maps`;
@@ -2025,9 +2129,12 @@
       const n = INDEX.filter(POOLS[b.dataset.v].f).length;
       b.dataset.tip = `${POOLS[b.dataset.v].label} · ${n} maps\n${TIPS[b.dataset.v]}`;
     }
-    $('lobbyCard').hidden = !SB;
+    $('hostBtn').hidden = !SB;
     const lobParam = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase();
-    if (SB && /^[A-Z2-9]{6}$/.test(lobParam)) openLobby(lobParam);
+    if (SB && /^[A-Z2-9]{6}$/.test(lobParam)) {
+      showLanding(false); // invite links go straight to the lobby
+      openLobby(lobParam);
+    }
 
     const spinView = () => {
       if (!game && !drag && R.map && $('intro').hidden) {
