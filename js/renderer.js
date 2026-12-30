@@ -616,6 +616,9 @@ void main(){ vec4 a=uInvVP*vec4(vP,1.,1.); vec3 dir=normalize(a.xyz/a.w-uEye);
         const nm = d.rn[ro[i]];
         const b = this.mIndex.models[nm];
         if (!b) continue;
+        // a scale of exactly 0 shrinks the prop to nothing in Savage (mappers use it to hide one, e.g. the
+        // leftover arabic_house_four on some XR maps), so it isn't drawn and doesn't block spawns here either
+        if (ro[i + 5] === 0) continue;
         const s = (ro[i + 5] || 1) * MODEL_SCALE;
         const j = 0.92 + (((ro[i + 1] * 7 + ro[i + 2] * 13) % 17) / 17) * 0.16;
         (inst[nm] = inst[nm] || []).push(
