@@ -397,9 +397,6 @@
     try {
       const spot = await show(m.id, game.spots[game.i]);
       if (!spot || g !== game) return;
-      // a 3-second countdown before the first round (not in lobbies, whose rounds the server times);
-      // the view stays covered and nothing can be picked until it ends
-      if (game.i === 0 && !game.lobby && !(await countdown(g))) return;
       game.cur = { m, spot, pick: null, pin: null };
     } catch (err) {
       setLoading(true, 'Could not load this map. Check your connection and try again.');
@@ -419,42 +416,6 @@
         : `Game code <b>${codeFor(game.pool, game.rounds, game.seed)}</b>`;
     const nx = game.maps[game.i + 1];
     if (nx) loadMap(nx.id);
-  }
-  // 3, 2, 1, Go! over the view. Resolves true when it's time to play, false if the game was left meanwhile
-  function countdown(g) {
-    const el = $('countdown'),
-      num = $('cdNum');
-    $('cdRound').textContent = `Round 1 of ${g.maps.length} · ${POOLS[g.pool].label}`;
-    el.classList.remove('out');
-    el.hidden = false;
-    return new Promise(done => {
-      let n = 3;
-      const show = () => {
-        if (g !== game) {
-          el.hidden = true;
-          return done(false);
-        }
-        if (n > 0) {
-          num.textContent = n;
-          num.classList.remove('pop');
-          void num.offsetWidth; // restart the pop animation
-          num.classList.add('pop');
-          n--;
-          setTimeout(show, 1000);
-        } else {
-          num.textContent = 'Go!';
-          num.classList.remove('pop');
-          void num.offsetWidth;
-          num.classList.add('pop');
-          el.classList.add('out'); // fades away, and lets clicks through, as the round starts
-          setTimeout(() => {
-            if (el.classList.contains('out')) el.hidden = true;
-          }, 600);
-          done(true);
-        }
-      };
-      show();
-    });
   }
   function renderGrid() {
     const q = $('search').value.trim().toLowerCase();
@@ -640,7 +601,6 @@
   function mainMenu() {
     if (lob) leaveLobby();
     game = null;
-    $('countdown').hidden = true;
     showSeq++;
     setLoading(false);
     chips();
