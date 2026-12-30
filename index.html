@@ -21,7 +21,7 @@
       rel="stylesheet"
     />
     <link rel="preload" as="image" href="assets/bg.webp" />
-    <link rel="stylesheet" href="css/style.css?v=1.6.1" />
+    <link rel="stylesheet" href="css/style.css?v=1.6.4" />
   </head>
   <body>
     <!-- copper lettering for the title, like the Savage DRX logo -->
@@ -400,6 +400,15 @@
           <h3>View</h3>
           <label><input type="checkbox" id="compassChk" /> Show the compass</label>
           <label style="margin-top: 6px"><input type="checkbox" id="grassChk" /> Show grass</label>
+          <h3>3D quality</h3>
+          <div class="seg small" id="segQuality">
+            <button data-v="auto" type="button">Auto</button><button data-v="fast" type="button">Smooth</button
+            ><button data-v="sharp" type="button">Sharp</button>
+          </div>
+          <p class="setnote">
+            Auto keeps looking around smooth by drawing the view a little less sharply if your computer needs it. Smooth
+            is fastest; Sharp draws at full resolution.
+          </p>
           <h3>Rounds per game</h3>
           <div class="seg small" id="segRounds">
             <button data-v="3" type="button">3</button><button data-v="5" type="button">5</button
@@ -451,6 +460,10 @@
             </div>
             <p>Choose your maps, then press Play to begin.</p>
             <button class="lnd-btn play" id="introPlay" type="button">Play</button>
+          </div>
+          <div class="countdown" id="countdown" hidden aria-live="assertive">
+            <div class="cdRound" id="cdRound"></div>
+            <div class="cdNum" id="cdNum"></div>
           </div>
           <div class="loading" id="loading" hidden>
             <div class="spin"></div>
@@ -681,7 +694,7 @@
     <div class="toast" id="toast"></div>
 
     <script src="js/config.js?v=1.2.4"></script>
-    <script src="js/renderer.js?v=1.2"></script>
-    <script src="js/app.js?v=1.6.2"></script>
+    <script src="js/renderer.js?v=1.3"></script>
+    <script src="js/app.js?v=1.6.4"></script>
   </body>
 </html>

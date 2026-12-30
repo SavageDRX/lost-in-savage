@@ -95,9 +95,15 @@
   let need = true,
     base = { yaw: 0, pitch: -0.03 },
     fov = 68;
+  /* how sharp the 3D view is drawn. 'auto' watches how fast frames come while you look around and
+     lowers or raises the resolution to keep it smooth (remembered for next time). */
+  const QUALITY = { auto: { cap: 1.5 }, fast: { cap: 1, scale: 0.6 }, sharp: { cap: 2, scale: 1 } };
+  let quality = QUALITY[store.get('lis_quality')] ? store.get('lis_quality') : 'auto';
+  let autoScale = Math.min(1, Math.max(0.5, +store.get('lis_rscale') || 1));
+  const viewScale = () => (quality === 'auto' ? autoScale : QUALITY[quality].scale);
   function resize() {
     const r = cv.getBoundingClientRect(),
-      d = Math.min(window.devicePixelRatio || 1, 2);
+      d = Math.min(window.devicePixelRatio || 1, QUALITY[quality].cap) * viewScale();
     const w = Math.max(2, Math.round(r.width * d)),
       h = Math.max(2, Math.round(r.height * d));
     if (cv.width !== w || cv.height !== h) {
@@ -107,40 +113,87 @@
     }
   }
   new ResizeObserver(resize).observe(cv);
-  function frame() {
+  // frame pacing for 'auto': only frames drawn on back-to-back refreshes (while you drag or zoom) are measured
+  let lastDraw = 0,
+    drewLast = false,
+    slowRun = 0,
+    fastRun = 0;
+  function pace(t) {
+    const dt = drewLast && lastDraw ? t - lastDraw : 0;
+    lastDraw = t;
+    drewLast = true;
+    if (quality !== 'auto' || !dt) return;
+    // slow = under ~40 frames a second; fast = a steady 60 or more
+    slowRun = dt > 25 ? slowRun + 1 : 0;
+    fastRun = dt < 18 ? fastRun + 1 : 0;
+    let s = autoScale;
+    if (slowRun >= 6 && s > 0.5) s = Math.max(0.5, s - 0.125);
+    else if (fastRun >= 120 && s < 1) s = Math.min(1, s + 0.125);
+    if (s !== autoScale) {
+      autoScale = s;
+      slowRun = fastRun = 0;
+      store.set('lis_rscale', String(s));
+      resize();
+      drewLast = false; // the first frame after a resize is slower; don't count it
+    }
+  }
+  function frame(t) {
     if (need && R && R.map) {
       need = false;
+      pace(t);
       R.fov = (fov * Math.PI) / 180;
       R.render();
       drawCompass();
-    }
+    } else drewLast = false;
     requestAnimationFrame(frame);
   }
+  // the compass strip: its marks are made once, then just slid along as you turn (no rebuilding every frame)
+  const COMPASS_SPAN = (70 * Math.PI) / 180;
+  let compassMarks = null,
+    compassYaw = null,
+    compassW = 0;
   function drawCompass() {
     const c = $('compass');
-    let h = '';
-    const span = (70 * Math.PI) / 180;
-    const marks = [
-      ['N', 0, 1],
-      ['NE', 45, 0],
-      ['E', 90, 1],
-      ['SE', 135, 0],
-      ['S', 180, 1],
-      ['SW', 225, 0],
-      ['W', 270, 1],
-      ['NW', 315, 0],
-    ];
-    for (let a = 0; a < 360; a += 15) {
-      let rel = (a * Math.PI) / 180 - R.yaw;
-      rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-      if (Math.abs(rel) > span) continue;
-      const x = 50 + (rel / span) * 50;
-      const m = marks.find(m => m[1] === a);
-      h += m
-        ? `<span class="${m[2] ? 'cd' : ''}" style="left:${x}%">${m[0]}</span>`
-        : `<span style="left:${x}%;font-size:9px;opacity:.5">|</span>`;
+    if (!compassMarks) {
+      const names = {
+        0: ['N', 1],
+        45: ['NE', 0],
+        90: ['E', 1],
+        135: ['SE', 0],
+        180: ['S', 1],
+        225: ['SW', 0],
+        270: ['W', 1],
+        315: ['NW', 0],
+      };
+      c.innerHTML = '';
+      compassMarks = [];
+      for (let a = 0; a < 360; a += 15) {
+        const s = document.createElement('span'),
+          m = names[a];
+        if (m) {
+          s.textContent = m[0];
+          if (m[1]) s.className = 'cd';
+        } else {
+          s.textContent = '|';
+          s.style.cssText = 'font-size:9px;opacity:.5';
+        }
+        s.style.left = '0';
+        c.appendChild(s);
+        compassMarks.push([(a * Math.PI) / 180, s]);
+      }
     }
-    c.innerHTML = h;
+    const w = c.clientWidth;
+    if (R.yaw === compassYaw && w === compassW) return;
+    compassYaw = R.yaw;
+    compassW = w;
+    for (const [ang, s] of compassMarks) {
+      let rel = ang - R.yaw;
+      rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      const show = Math.abs(rel) <= COMPASS_SPAN;
+      s.style.visibility = show ? '' : 'hidden';
+      if (show)
+        s.style.transform = `translate(${((0.5 + rel / COMPASS_SPAN / 2) * w).toFixed(1)}px, -50%) translateX(-50%)`;
+    }
   }
   let drag = null;
   cv.addEventListener('pointerdown', e => {
@@ -344,6 +397,9 @@
     try {
       const spot = await show(m.id, game.spots[game.i]);
       if (!spot || g !== game) return;
+      // a 3-second countdown before the first round (not in lobbies, whose rounds the server times);
+      // the view stays covered and nothing can be picked until it ends
+      if (game.i === 0 && !game.lobby && !(await countdown(g))) return;
       game.cur = { m, spot, pick: null, pin: null };
     } catch (err) {
       setLoading(true, 'Could not load this map. Check your connection and try again.');
@@ -363,6 +419,42 @@
         : `Game code <b>${codeFor(game.pool, game.rounds, game.seed)}</b>`;
     const nx = game.maps[game.i + 1];
     if (nx) loadMap(nx.id);
+  }
+  // 3, 2, 1, Go! over the view. Resolves true when it's time to play, false if the game was left meanwhile
+  function countdown(g) {
+    const el = $('countdown'),
+      num = $('cdNum');
+    $('cdRound').textContent = `Round 1 of ${g.maps.length} · ${POOLS[g.pool].label}`;
+    el.classList.remove('out');
+    el.hidden = false;
+    return new Promise(done => {
+      let n = 3;
+      const show = () => {
+        if (g !== game) {
+          el.hidden = true;
+          return done(false);
+        }
+        if (n > 0) {
+          num.textContent = n;
+          num.classList.remove('pop');
+          void num.offsetWidth; // restart the pop animation
+          num.classList.add('pop');
+          n--;
+          setTimeout(show, 1000);
+        } else {
+          num.textContent = 'Go!';
+          num.classList.remove('pop');
+          void num.offsetWidth;
+          num.classList.add('pop');
+          el.classList.add('out'); // fades away, and lets clicks through, as the round starts
+          setTimeout(() => {
+            if (el.classList.contains('out')) el.hidden = true;
+          }, 600);
+          done(true);
+        }
+      };
+      show();
+    });
   }
   function renderGrid() {
     const q = $('search').value.trim().toLowerCase();
@@ -548,6 +640,7 @@
   function mainMenu() {
     if (lob) leaveLobby();
     game = null;
+    $('countdown').hidden = true;
     showSeq++;
     setLoading(false);
     chips();
@@ -1970,6 +2063,21 @@
     };
     $('appThemes').append(b);
   }
+  // 3D quality (Auto / Smooth / Sharp)
+  const showQuality = () => {
+    for (const b of $('segQuality').children) b.classList.toggle('on', b.dataset.v === quality);
+  };
+  $('segQuality').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || !QUALITY[b.dataset.v]) return;
+    quality = b.dataset.v;
+    store.set('lis_quality', quality);
+    if (quality === 'auto') autoScale = 1; // start sharp again and let it settle
+    showQuality();
+    resize();
+    need = true;
+  };
+  showQuality();
   $('setBtn').onclick = e => {
     e.stopPropagation();
     $('projPop').classList.remove('open');

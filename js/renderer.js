@@ -255,7 +255,11 @@ void main(){ vec4 a=uInvVP*vec4(vP,1.,1.); vec3 dir=normalize(a.xyz/a.w-uEye);
   class SavageRenderer {
     constructor(canvas) {
       this.cv = canvas;
-      const gl = (this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true }));
+      const gl = (this.gl = canvas.getContext('webgl2', {
+        antialias: true,
+        preserveDrawingBuffer: false,
+        powerPreference: 'high-performance',
+      }));
       if (!gl) throw new Error('WebGL2 is not available in this browser.');
       this.pTer = compile(gl, TER_VS, TER_FS);
       this.pSky = compile(gl, SKY_VS, SKY_FS);
