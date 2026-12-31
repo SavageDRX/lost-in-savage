@@ -3944,3 +3944,20 @@ label,
     width: min(100%, calc((100vh - 350px) / 1.04));
   }
 }
+
+/* v1.7.2 speed: pop-up windows (leaderboards, how to play) no longer blur the whole page behind them, and
+   the endless glow and float animations underneath pause while one is open, so the browser isn't
+   redrawing the whole page on every frame */
+.modal,
+.modal > .card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.modal {
+  background: rgba(8, 6, 4, 0.8);
+}
+html:has(.modal:not([hidden])) :is(#landing, #intro, header) *,
+html:has(.modal:not([hidden])) :is(#landing, #intro, header) *::before,
+html:has(.modal:not([hidden])) :is(#landing, #intro, header) *::after {
+  animation-play-state: paused !important;
+}
