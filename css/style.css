@@ -491,7 +491,7 @@ details[open] summary:after {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 6px;
-  background-image: url(../assets/thumbs.jpg);
+  background-image: url(../assets/thumbs.jpg?v=2);
   background-repeat: no-repeat;
   box-shadow: 0 0 0 1px #000;
 }
@@ -647,7 +647,7 @@ td.th div {
   width: 40px;
   height: 40px;
   border-radius: 5px;
-  background-image: url(../assets/thumbs.jpg);
+  background-image: url(../assets/thumbs.jpg?v=2);
   background-repeat: no-repeat;
   box-shadow: 0 0 0 1px #000;
 }
@@ -1465,7 +1465,7 @@ header > div:not(.hright) {
   overflow: hidden;
   border: 1px solid var(--line);
   background-color: #000;
-  background-image: url(../assets/thumbs.jpg);
+  background-image: url(../assets/thumbs.jpg?v=2);
 }
 .board .rmap svg {
   position: absolute;
@@ -3442,4 +3442,505 @@ html:has(#landing:not([hidden])) #projPop * {
 }
 .compass {
   background: linear-gradient(180deg, rgba(10, 9, 12, 0.92), rgba(10, 9, 12, 0.82));
+}
+
+/* =====================================================================
+   v1.7 phones and tablets: the game fills the screen like an app. The 3D
+   view stays in sight while you pick the map and drop your pin; the panel
+   under it (beside it when the screen is on its side) scrolls on its own.
+   ===================================================================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+a,
+summary,
+label,
+.seg button,
+.ovbox {
+  touch-action: manipulation; /* no double-tap zoom getting in the way of taps */
+}
+@media (max-width: 1100px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body > header {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  body > main.wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    max-width: none;
+    margin: 0;
+  }
+  body > .foot {
+    display: none;
+  }
+  .status {
+    display: none; /* the round and mode are already on the view */
+  }
+  .rightcol {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 2px 2px 0;
+  }
+  .rightcol > .card {
+    flex: none;
+  }
+  .grid {
+    max-height: none;
+    overflow: visible;
+  }
+  /* the main button of each step stays in reach at the bottom of the panel */
+  #pPin .actions,
+  #pResult .actions {
+    position: sticky;
+    bottom: -12px;
+    z-index: 3;
+    margin: 10px -12px -12px;
+    padding: 10px 12px 12px;
+    border-radius: 0 0 14px 14px;
+    background: linear-gradient(180deg, transparent, var(--panel) 38%);
+  }
+  input[type='text'],
+  input[type='search'],
+  select,
+  textarea {
+    font-size: 16px; /* smaller text boxes make phones zoom in */
+  }
+}
+
+/* --- upright screens: header, then the view, then the panel --- */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    padding: 8px 10px 10px;
+  }
+  .card.stage {
+    flex: none;
+    padding: 6px;
+  }
+  .stage .view {
+    aspect-ratio: auto;
+    height: clamp(210px, 46dvh, 640px);
+  }
+  /* pinning and results: the view gives the minimap more room */
+  .wrap:has(#pPin:not([hidden])) .stage .view,
+  .wrap:has(#pResult:not([hidden])) .stage .view {
+    height: clamp(150px, 27dvh, 440px);
+  }
+  .wrap:has(#pEnd:not([hidden])) .stage .view,
+  .wrap:has(#pLobby:not([hidden])) .stage .view,
+  .wrap:has(#pStart:not([hidden])) .stage .view {
+    height: clamp(130px, 22dvh, 360px);
+  }
+  .rightcol {
+    flex: 1 1 auto;
+    gap: 10px;
+  }
+  /* the minimap is as big as fits with its button still in view */
+  .rightcol {
+    container-type: size;
+  }
+  #pinBox {
+    width: min(100%, max(220px, calc(100cqh - 160px)));
+    margin: 0 auto;
+  }
+  #pResult .ovbox {
+    width: min(100%, max(200px, calc(100cqh - 250px)));
+    margin: 0 auto;
+  }
+}
+
+/* --- screens on their side: the view on the left, the panel on the right --- */
+@media (max-width: 1100px) and (orientation: landscape) {
+  .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 40%, 420px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 10px;
+    padding: 8px 10px 10px;
+    align-items: stretch;
+  }
+  .card.stage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px;
+  }
+  .stage .view {
+    aspect-ratio: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+  }
+}
+
+/* --- small phones upright: one slim row of icons up top --- */
+@media (max-width: 640px) {
+  header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 10px 7px;
+  }
+  header::after {
+    left: 10px;
+    right: 10px;
+  }
+  header img {
+    width: 36px;
+    height: 36px;
+  }
+  header > div:not(.hright) {
+    display: none; /* the logo is the title (and the way home) */
+  }
+  .hright {
+    flex: 1 1 auto;
+    width: auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .hright > .btn,
+  .hright > div > .btn {
+    padding: 8px 10px;
+  }
+  .card {
+    padding: 12px 12px 12px;
+  }
+  .card h2 {
+    font-size: 15.5px;
+  }
+  #pPick .sub {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .mapbtn {
+    padding: 5px;
+  }
+  .mapbtn .nm {
+    font-size: 11.5px;
+  }
+  .mapbtn .pl {
+    font-size: 10.5px;
+  }
+  .vbtns button {
+    width: 36px;
+    height: 36px;
+  }
+  .canvasbox .vhint {
+    font-size: 11.5px;
+    max-width: 80%;
+    text-align: center;
+  }
+}
+
+/* --- phones on their side: very little height, so everything gets slimmer --- */
+@media (max-height: 500px) and (orientation: landscape) {
+  header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 4px 12px 4px;
+  }
+  header::after {
+    left: 12px;
+    right: 12px;
+  }
+  header img {
+    width: 30px;
+    height: 30px;
+  }
+  header > div:not(.hright) {
+    flex: 1 1 auto;
+  }
+  header h1 {
+    font-size: 15px;
+  }
+  header p {
+    display: none;
+  }
+  .hright {
+    flex: none;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .hright > .btn,
+  .hright > div > .btn {
+    font-size: 0;
+    gap: 0;
+    padding: 6px 9px;
+  }
+  .hright .btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  #setPop,
+  #projPop {
+    max-height: calc(100dvh - 50px);
+  }
+  .wrap {
+    padding: 6px 8px 8px;
+    gap: 8px;
+  }
+  .card {
+    padding: 10px 10px 10px;
+  }
+  .card h2 {
+    font-size: 14.5px;
+    margin-bottom: 6px;
+  }
+  #pPick .sub {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 6px;
+  }
+  .vbtns button {
+    width: 32px;
+    height: 32px;
+  }
+  .canvasbox .chip {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  /* pinning: the minimap fills the height, with the map name and the button beside it */
+  .wrap:has(#pPin:not([hidden])),
+  .wrap:has(#pResult:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #pPin:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--mm) minmax(118px, 170px);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 10px;
+    --mm: min(calc(100dvh - 92px), calc(100vw - 440px));
+  }
+  #pPin > h2 {
+    display: none;
+  }
+  #pPin #pinBox {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    width: var(--mm);
+  }
+  #pPin .picked {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  #pPin .actions {
+    grid-column: 2;
+    grid-row: 3;
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  #pPin #guessBtn {
+    font-size: 13px;
+    padding: 10px;
+    letter-spacing: 0.04em;
+  }
+  #pResult:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--mm) minmax(130px, 200px);
+    grid-template-rows: auto auto auto 1fr auto;
+    column-gap: 12px;
+    align-content: start;
+    --mm: min(calc(100dvh - 92px), calc(100vw - 460px));
+  }
+  #pResult > * {
+    grid-column: 2;
+  }
+  #pResult > .ovbox {
+    grid-column: 1;
+    grid-row: 1 / 6;
+    width: var(--mm);
+  }
+  #pResult > .board {
+    max-height: 30dvh;
+    overflow: auto;
+  }
+  #pResult .actions {
+    grid-row: 5;
+    align-self: end;
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  #pResult .pts b {
+    font-size: 30px;
+  }
+  #pResult .detail {
+    font-size: 12px;
+  }
+}
+
+/* --- home page on phones --- */
+@media (max-width: 860px) and (orientation: portrait) {
+  /* the photo stack shrinks on short screens so Play stays near the top */
+  .lnd-photos {
+    width: clamp(200px, calc((100dvh - 430px) / 1.04), min(100%, 520px));
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .lnd-top {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 14px 0;
+  }
+  .lnd-ico span {
+    display: none;
+  }
+  .lnd-ico {
+    padding: 7px 10px;
+  }
+  .lnd-in {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+    align-items: start;
+    gap: 18px;
+    padding: 0 18px 14px;
+  }
+  .lnd-left {
+    align-items: center;
+    margin-top: -36px; /* sit level with the icons */
+  }
+  .lnd-title {
+    justify-content: center;
+    transform-origin: center;
+  }
+  .lnd-title img {
+    width: 50px;
+  }
+  .lnd-title .l1 {
+    font-size: 17px;
+  }
+  .lnd-title .l2 {
+    font-size: 42px;
+  }
+  .lnd-tag {
+    margin: 4px 0 0;
+    font-size: 14px;
+    text-align: center;
+  }
+  .lnd-photos {
+    flex: none;
+    min-height: 0;
+    margin: 4px auto 0;
+    width: clamp(170px, calc((100dvh - 150px) / 1.04), 100%);
+  }
+  .lnd-right {
+    width: 100%;
+    margin: 6px 0 0;
+  }
+  .lnd-sub {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .lnd-btn {
+    padding: 12px 20px;
+    font-size: 22px;
+  }
+}
+
+/* phones: the compass sits along the bottom of the view, with the hint just above it until you first look round */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .compass {
+    top: auto;
+    bottom: 8px;
+  }
+  .canvasbox .vhint {
+    bottom: 44px;
+  }
+}
+
+/* small views: the zoom buttons step aside for pinching, and the chips get smaller */
+@media (max-width: 1100px), (max-height: 500px) and (orientation: landscape) {
+  .stage .view {
+    container-type: size;
+  }
+}
+@container (max-height: 250px) {
+  .vbtns #zIn,
+  .vbtns #zOut {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  #chipDiff {
+    display: none;
+  }
+  .canvasbox .chip {
+    font-size: 10.5px;
+    padding: 2px 7px;
+  }
+}
+/* pop-up windows scroll when they're taller than the screen */
+.modal > .card {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+@media (max-height: 500px) {
+  .modal {
+    padding: 10px;
+  }
+}
+/* photo names shrink with the stack, so a small stack doesn't hide the top one's name */
+.lnd-photos {
+  container-type: inline-size;
+}
+.ph figcaption {
+  font-size: clamp(10px, 4cqw, 17px);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .lnd-title .l2 {
+    font-size: clamp(30px, 5vw, 42px);
+  }
+  .lnd-title .l1 {
+    font-size: clamp(13px, 2vw, 17px);
+  }
+  .lnd-title img {
+    width: clamp(38px, 6vw, 50px);
+  }
+}
+@container (max-width: 240px) {
+  #chipScore {
+    display: none;
+  }
+}
+
+/* home page: the background always fills the window, even when the page scrolls (no bare strip at the
+   bottom), and on computer screens the photo stack leaves room so the page fits without scrolling */
+#landing::before,
+#landing::after {
+  position: fixed;
+}
+@media (min-width: 861px) and (min-height: 501px) {
+  .lnd-photos {
+    width: min(100%, calc((100vh - 350px) / 1.04));
+  }
 }

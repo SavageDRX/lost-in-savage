@@ -201,7 +201,10 @@ void main(){ float s=sin(iPos.w),c=cos(iPos.w); float sc=iTint.w;
 precision highp float; in vec3 vW; in vec3 vN; in vec2 vUV; in vec3 vC; out vec4 o;
 uniform vec3 uL0,uAmb; uniform sampler2D uTex; uniform int uAT; uniform int uFol;
 ${COMMON}
-void main(){ vec4 t=texture(uTex,vUV); if(uAT==1&&t.a<.5) discard;
+void main(){ vec4 t=texture(uTex,vUV);
+  // glows and light beams (Savage's "nl" glow textures) add light instead of covering what's behind them
+  if(uFol==3){ vec3 c=t.rgb*vC; o=vec4(max(applyFog(c,vW)-applyFog(vec3(0.),vW),0.)*.75,1.); return; }
+  if(uAT==1&&t.a<.5) discard;
   vec3 n=normalize(vN+vec3(0,0,1e-4)); if(!gl_FrontFacing) n=-n;
   float d=dot(n,uSunDir); float w=uFol==2?max(uSunDir.z,0.):uFol==1?max(d*.45+.55,0.):max(d*.75+.25,0.); if(uFol==2) n=vec3(0,0,1);
   vec3 light=uAmb*(.42+.12*n.z)+uL0*w*.72+vec3(.05);
@@ -730,6 +733,8 @@ void main(){ vec4 a=uInvVP*vec4(vP,1.,1.); vec3 dir=normalize(a.xyz/a.w-uEye);
             t: g.t,
             a: g.a,
             d: g.d,
+            // light rays and glows (the snow tunnel's light beams, beast building glows): drawn as added light
+            glow: /_nl_[a-z]*(glow|ray|beam)/i.test(g.t || ''),
           });
         }
         return (this.models[nm] = { groups });
@@ -1221,14 +1226,20 @@ void main(){ vec4 a=uInvVP*vec4(vP,1.,1.); vec3 dir=normalize(a.xyz/a.w-uEye);
         );
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(uu.uTex, 0);
+        let glows = false;
         for (const { m, n } of this.real3d)
           for (const g of m.groups) {
+            if (g.glow) {
+              glows = true;
+              continue;
+            }
             gl.bindTexture(gl.TEXTURE_2D, g.tex || this.white);
             gl.uniform1i(uu.uAT, g.a ? 1 : 0);
             gl.uniform1i(uu.uFol, g.a ? 1 : 0);
             gl.bindVertexArray(g.vao);
             gl.drawElementsInstanced(gl.TRIANGLES, g.count, g.type, 0, n);
           }
+
         if (showG) {
           const lc = gl.getAttribLocation(P.p, 'aCol');
           gl.bindVertexArray(this.gMesh.vao);
@@ -1238,6 +1249,24 @@ void main(){ vec4 a=uInvVP*vec4(vP,1.,1.); vec3 dir=normalize(a.xyz/a.w-uEye);
           gl.uniform1i(uu.uAT, 1);
           gl.uniform1i(uu.uFol, 2);
           gl.drawElementsInstanced(gl.TRIANGLES, this.gMesh.count, gl.UNSIGNED_SHORT, 0, this.gMesh.n);
+        }
+        if (glows) {
+          gl.vertexAttrib3f(gl.getAttribLocation(P.p, 'aCol'), 1, 1, 1);
+          // added on top of everything solid, without hiding what's behind them
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.depthMask(false);
+          gl.uniform1i(uu.uAT, 0);
+          gl.uniform1i(uu.uFol, 3);
+          for (const { m, n } of this.real3d)
+            for (const g of m.groups) {
+              if (!g.glow) continue;
+              gl.bindTexture(gl.TEXTURE_2D, g.tex || this.white);
+              gl.bindVertexArray(g.vao);
+              gl.drawElementsInstanced(gl.TRIANGLES, g.count, g.type, 0, n);
+            }
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
         }
       }
       gl.bindVertexArray(null);

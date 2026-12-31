@@ -2,6 +2,14 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const fmt = n => n.toLocaleString('en-GB');
+  // phones and tablets have no mouse, so the wording talks about tapping and pinching
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  // Some minimaps are drawn a little shifted or stretched compared with the real ground. Their map list
+  // entry carries o = [ax, bx, ay, by]: a real position (u, v from 0 to 1 across and down the map) is at
+  // (ax*u + bx, ay*v + by) on the picture. Pins and scores always use real positions; these two convert
+  // at the picture.
+  const toImg = (m, u, v) => (m && m.o ? [m.o[0] * u + m.o[1], m.o[2] * v + m.o[3]] : [u, v]);
+  const toWorld = (m, x, y) => (m && m.o ? [(x - m.o[1]) / m.o[0], (y - m.o[3]) / m.o[2]] : [x, y]);
   // escape text before it goes into innerHTML
   const esc = t =>
     String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -195,25 +203,57 @@
         s.style.transform = `translate(${((0.5 + rel / COMPASS_SPAN / 2) * w).toFixed(1)}px, -50%) translateX(-50%)`;
     }
   }
-  let drag = null;
+  // one finger (or the mouse) drags the view round; two fingers pinch to zoom
+  let drag = null,
+    pinch = 0;
+  const fingers = new Map();
+  const pinchGap = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
   cv.addEventListener('pointerdown', e => {
     if (!R) return;
-    drag = { x: e.clientX, y: e.clientY };
-    cv.setPointerCapture(e.pointerId);
+    try {
+      cv.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) drag = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
+    else {
+      drag = null;
+      pinch = pinchGap();
+    }
     cv.classList.add('drag');
     $('vhint').style.opacity = 0;
   });
   cv.addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size >= 2) {
+      const g = pinchGap();
+      if (pinch) zoom(pinch / g);
+      pinch = g;
+      return;
+    }
     if (!drag) return;
-    const k = ((0.0052 * fov) / 68) * (1000 / Math.max(cv.clientWidth, 300));
+    // a finger turns the view more gently than the mouse, so the world follows it
+    const k = ((0.0052 * fov) / 68) * (1000 / Math.max(cv.clientWidth, 300)) * (drag.touch ? 0.45 : 1);
     R.yaw += (e.clientX - drag.x) * k * -1;
     R.pitch = Math.max(-0.75, Math.min(0.6, R.pitch + (e.clientY - drag.y) * k));
-    drag = { x: e.clientX, y: e.clientY };
+    drag.x = e.clientX;
+    drag.y = e.clientY;
     need = true;
   });
-  const endDrag = () => {
-    drag = null;
-    cv.classList.remove('drag');
+  const endDrag = e => {
+    fingers.delete(e.pointerId);
+    pinch = 0;
+    if (fingers.size === 1) {
+      // lifting one finger of a pinch: keep looking round with the other
+      const [f] = fingers.values();
+      drag = { x: f.x, y: f.y, touch: true };
+    } else if (!fingers.size) {
+      drag = null;
+      cv.classList.remove('drag');
+    }
   };
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
@@ -287,7 +327,10 @@
 
   /* ---------- panels ---------- */
   function panel(name) {
+    const was = ['pStart', 'pLobby', 'pPick', 'pPin', 'pResult', 'pEnd'].find(p => !$(p).hidden);
     for (const p of ['pStart', 'pLobby', 'pPick', 'pPin', 'pResult', 'pEnd']) $(p).hidden = p !== name;
+    // each new step starts at the top of its panel (on phones the panel scrolls on its own)
+    if (was !== name) document.querySelector('.rightcol').scrollTop = 0;
   }
   function seg(id, key) {
     const el = $(id);
@@ -324,7 +367,7 @@
     return `background-size:${THUMB_COLS * 100}% auto;background-position:${((col / (THUMB_COLS - 1)) * 100).toFixed(4)}% ${((row / Math.max(1, thumbRows - 1)) * 100).toFixed(4)}%`;
   }
   // bump when map data changes so browsers don't keep an old copy of the map list
-  const DATA_V = '1.4';
+  const DATA_V = '1.6';
   function chips() {
     $('chipRound').innerHTML = game
       ? `Round <b>${Math.min(game.i + 1, game.maps.length)}</b> / ${game.maps.length}`
@@ -448,7 +491,7 @@
     $('pinSvg').innerHTML = '';
     const g = $('guessBtn');
     g.disabled = true;
-    g.textContent = 'Click the minimap to place your pin';
+    g.textContent = `${TOUCH ? 'Tap' : 'Click'} the minimap to place your pin`;
     panel('pPin');
   }
   $('changeMap').onclick = () => {
@@ -459,10 +502,12 @@
   $('pinBox').addEventListener('click', e => {
     if (!game || !game.cur || !game.cur.pick) return;
     const r = $('pinBox').getBoundingClientRect();
-    const u = (e.clientX - r.left) / r.width,
-      v = (e.clientY - r.top) / r.height;
+    const iu = (e.clientX - r.left) / r.width,
+      iv = (e.clientY - r.top) / r.height;
+    // a pin on a minimap's border, past the edge of the real map, counts as the nearest edge
+    const [u, v] = toWorld(game.cur.pick, iu, iv).map(k => Math.min(1, Math.max(0, k)));
     game.cur.pin = { u, v };
-    $('pinSvg').innerHTML = PIN(u * 1000, v * 1000, '#f0c46a');
+    $('pinSvg').innerHTML = PIN(iu * 1000, iv * 1000, '#f0c46a');
     const g = $('guessBtn');
     g.disabled = false;
     g.textContent = 'Make my guess';
@@ -535,9 +580,9 @@
       $('resImg').src = d.ov;
     });
     let svg = '';
-    const T = [tu * 1000, tv * 1000];
+    const T = toImg(m, tu, tv).map(k => k * 1000);
     if (ok) {
-      const P = [c.pin.u * 1000, c.pin.v * 1000];
+      const P = toImg(m, c.pin.u, c.pin.v).map(k => k * 1000);
       svg +=
         `<line x1="${P[0]}" y1="${P[1]}" x2="${T[0]}" y2="${T[1]}" stroke="#0d0a07" stroke-width="9" stroke-linecap="round"/><line x1="${P[0]}" y1="${P[1]}" x2="${T[0]}" y2="${T[1]}" stroke="#f0c46a" stroke-width="4" stroke-dasharray="14 10" stroke-linecap="round"/>` +
         PIN(P[0], P[1], '#f0c46a', Math.hypot(P[0] - T[0], P[1] - T[1]) > 90 ? 'You' : '');
@@ -763,6 +808,12 @@
   });
   $('howBtn').onclick = () => ($('howModal').hidden = false);
   $('howClose').onclick = () => ($('howModal').hidden = true);
+  if (TOUCH) {
+    $('vhint').textContent = 'Drag to look around · pinch to zoom';
+    $('guessBtn').textContent = 'Tap the minimap to place your pin';
+    const how = $('howModal').querySelector('ol');
+    how.innerHTML = how.innerHTML.replace('scroll or', 'pinch or').replace('then click its minimap', 'then tap its minimap');
+  }
   $('howModal').addEventListener('click', e => {
     if (e.target === $('howModal')) $('howModal').hidden = true;
   });
@@ -1204,9 +1255,12 @@
           let svg = '';
           const ok = x.p === x.m;
           if (tu != null && tv != null) {
-            if (ok && u != null && v != null)
-              svg += `<line x1="${u * 1000}" y1="${v * 1000}" x2="${tu * 1000}" y2="${tv * 1000}" stroke="#0d0a07" stroke-width="34" stroke-linecap="round"/><line x1="${u * 1000}" y1="${v * 1000}" x2="${tu * 1000}" y2="${tv * 1000}" stroke="#f0c46a" stroke-width="16" stroke-linecap="round" stroke-dasharray="40 30"/><circle cx="${u * 1000}" cy="${v * 1000}" r="62" fill="#f0c46a" stroke="#0d0a07" stroke-width="20"/>`;
-            svg += `<circle cx="${tu * 1000}" cy="${tv * 1000}" r="62" fill="#7fb24a" stroke="#0d0a07" stroke-width="20"/>`;
+            const [TX, TY] = toImg(m, tu, tv).map(k => k * 1000);
+            if (ok && u != null && v != null) {
+              const [PX, PY] = toImg(m, u, v).map(k => k * 1000);
+              svg += `<line x1="${PX}" y1="${PY}" x2="${TX}" y2="${TY}" stroke="#0d0a07" stroke-width="34" stroke-linecap="round"/><line x1="${PX}" y1="${PY}" x2="${TX}" y2="${TY}" stroke="#f0c46a" stroke-width="16" stroke-linecap="round" stroke-dasharray="40 30"/><circle cx="${PX}" cy="${PY}" r="62" fill="#f0c46a" stroke="#0d0a07" stroke-width="20"/>`;
+            }
+            svg += `<circle cx="${TX}" cy="${TY}" r="62" fill="#7fb24a" stroke="#0d0a07" stroke-width="20"/>`;
           }
           const dist =
             ok && tu != null && u != null ? Math.hypot((u - tu) * m.W, (v - tv) * m.H).toFixed(1) + ' tiles' : '';
@@ -1785,8 +1839,10 @@
         for (const p of d.players) {
           if (p.id === d.me) continue;
           const x = p.results.find(q => q.r === round);
-          if (x && x.ok && x.u != null)
-            extra += PIN2(x.u * 1000, x.v * 1000, colour(p.id), esc(safeName(p.name).slice(0, 12)));
+          if (x && x.ok && x.u != null) {
+            const [X, Y] = toImg(r.m, x.u, x.v);
+            extra += PIN2(X * 1000, Y * 1000, colour(p.id), esc(safeName(p.name).slice(0, 12)));
+          }
         }
         $('resSvg').innerHTML = extra + (game.resSvg || '');
       }
@@ -2178,7 +2234,7 @@
           if (game && game.cur) renderGrid();
         }
       };
-      im.src = 'assets/thumbs.jpg';
+      im.src = 'assets/thumbs.jpg?v=2';
     };
     if ('requestIdleCallback' in window) requestIdleCallback(warmThumbs, { timeout: 4000 });
     else setTimeout(warmThumbs, 2500);
